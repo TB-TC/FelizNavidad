@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Feliz Navidad</title>
+    <style>
+        body { margin: 0; } 
+        canvas { display: block; } 
+    </style>
+</head>
+<body>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        scene.background = new THREE.Color(0x000000);
+
+        const segments = 32;
+        const treeGeometry = new THREE.ConeGeometry(2.5, 7, segments);
+        const positionAttribute = treeGeometry.attributes.position;
+
+        for (let i = 0; i < positionAttribute.count; i++) {
+            const x = positionAttribute.getX(i);
+            const y = positionAttribute.getY(i);
+            const z = positionAttribute.getZ(i);
+            
+            if (y < 3.4) {
+                positionAttribute.setX(i, x + (Math.random() - 0.5) * 0.15);
+                positionAttribute.setZ(i, z + (Math.random() - 0.5) * 0.15);
+            }
+        }
+
+        const treeMaterial = new THREE.MeshPhongMaterial({ 
+            color: 0x1a472a, 
+            shininess: 3,
+            roughness: 1,
+            transparent: true,
+            opacity: 0.98,
+            map: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/terrain/grasslight-big.jpg'),
+            normalMap: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/terrain/grasslight-big-nm.jpg'),
+            displacementMap: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/terrain/grasslight-big-nm.jpg'),
+            displacementScale: 0.1,
+            displacementBias: -0.03
+        });
+
+        const tree = new THREE.Mesh(treeGeometry, treeMaterial);
+        const treeGroup = new THREE.Group();
+        scene.add(treeGroup);
+        treeGroup.add(tree);
+
+        const ornamentGeometry = new THREE.SphereGeometry(0.15, 32, 32);
+        const ornamentMaterials = [
+            new THREE.MeshPhongMaterial({ 
+                color: 0xff0000,
+                shininess: 150,
+                emissive: 0xff0000,
+                emissiveIntensity: 0.5,
+                transparent: true,
+                opacity: 0.9
+            }),
+            new THREE.MeshPhongMaterial({ 
+                color: 0x00ffff,
+                shininess: 150,
+                emissive: 0x00ffff,
+                emissiveIntensity: 0.5,
+                transparent: true,
+                opacity: 0.9
+            }),
+            new THREE.MeshPhongMaterial({ 
+                color: 0xffffff,
+                shininess: 150,
+                emissive: 0xffffff,
+                emissiveIntensity: 0.5,
+                transparent: true,
+                opacity: 0.9
+            }),
+            new THREE.MeshPhongMaterial({ 
+                color: 0xFF1493,
+                shininess: 150,
+                emissive: 0xFF1493,
+                emissiveIntensity: 0.5,
+                transparent: true,
+                opacity: 0.9
+            })
+        ];
+
+        function createOrnaments() {
+            const ornaments = [];
+            const levels = 8; 
+
+            const levelPatterns = [
+                ['white', 'red', 'blue', 'pink'], 
+                ['red', 'blue', 'white', 'pink', 'red'],
+                ['blue', 'pink', 'red', 'white', 'blue', 'pink'],
+                ['pink', 'white', 'blue', 'red', 'pink', 'white'],
+                ['red', 'blue', 'pink', 'white', 'red', 'blue', 'pink'],
+                ['blue', 'pink', 'white', 'red', 'blue', 'pink', 'white'],
+                ['pink', 'red', 'blue', 'white', 'pink', 'red', 'blue'],
+                ['white', 'pink', 'red', 'blue', 'white', 'pink', 'red', 'blue'] 
+            ];
+
+            for(let level = 0; level < levels; level++) {
+                const y = 3 - (level * 0.85);
+                const pattern = levelPatterns[level];
+                const radius = 0.4 + (level * 0.35); 
+                
+                for(let i = 0; i < pattern.length; i++) {
+                    let materialIndex;
+                    switch(pattern[i]) {
+                        case 'red': materialIndex = 0; break;
+                        case 'blue': materialIndex = 1; break;
+                        case 'white': materialIndex = 2; break;
+                        case 'pink': materialIndex = 3; break;
+                    }
+                    
+                    const ornament = new THREE.Mesh(ornamentGeometry, ornamentMaterials[materialIndex]);
+                    
+                    const angle = (i / pattern.length) * Math.PI * 2 + (level % 2 ? 0 : Math.PI / pattern.length);
+                    
+                    ornament.position.set(
+                        radius * Math.cos(angle),
+                        y,
+                        radius * Math.sin(angle)
+                    );
+                    
+                    ornament.lookAt(new THREE.Vector3(0, y, 0));
+                    
+                    const ornamentLight = new THREE.PointLight(
+                        ornamentMaterials[materialIndex].color,
+                        0.4,  
+                        0.6   
+                    );
+                    ornamentLight.position.copy(ornament.position);
+                    
+                    treeGroup.add(ornament);
+                    treeGroup.add(ornamentLight);
+                    ornaments.push(ornament);
+                }
+            }
+            return ornaments;
+        }
+
+        const ornaments = createOrnaments();
+
+        function createStar() {
+            const starShape = new THREE.Shape();
+            const points = 5;
+            const outerRadius = 0.5;
+            const innerRadius = 0.2;
+            
+            for(let i = 0; i < points * 2; i++) {
+                const radius = i % 2 === 0 ? outerRadius : innerRadius;
+                const angle = (i / (points * 2)) * Math.PI * 2;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                
+                if(i === 0) starShape.moveTo(x, y);
+                else starShape.lineTo(x, y);
+            }
+            
+            const geometry = new THREE.ExtrudeGeometry(starShape, {
+                depth: 0.1,
+                bevelEnabled: true,
+                bevelThickness: 0.05,
+                bevelSize: 0.02,
+                bevelSegments: 3
+            });
+            
+            const material = new THREE.MeshPhongMaterial({ 
+                color: 0xFFD700,
+                emissive: 0xFFD700,
+                emissiveIntensity: 0.6,
+                shininess: 100,
+                metalness: 0.5
+            });
+            
+            const star = new THREE.Mesh(geometry, material);
+            
+            // Añadir luz a la estrella
+            const starLight = new THREE.PointLight(0xFFD700, 2, 3);
+            star.add(starLight);
+            
+            star.rotation.z = Math.PI / 2;
+            return star;
+        }
+
+        const star = createStar();
+        star.position.y = 4;
+        treeGroup.add(star);
+
+        const colors = [0xff0000, 0x00ffff, 0xffffff, 0xFFD700];
+        for(let i = 0; i < 20; i++) {
+            const light = new THREE.PointLight(colors[i % colors.length], 0.5, 2.0); 
+            const angle = (i / 20) * Math.PI * 2;
+            const height = (i / 20) * 5 - 2;
+            const radius = 1.8;
+            
+            light.position.set(
+                radius * Math.cos(angle),
+                height,
+                radius * Math.sin(angle)
+            );
+            treeGroup.add(light);
+        }
+
+        const mainLight = new THREE.SpotLight(0xFFFFFF, 0.8);
+        mainLight.position.set(10, 10, 10);
+        mainLight.angle = Math.PI / 4;
+        mainLight.penumbra = 0.2;
+        mainLight.decay = 1.5;
+        mainLight.distance = 150;
+        scene.add(mainLight);
+
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.8);
+        scene.add(ambientLight);
+
+        camera.position.z = 10;
+
+        let isDragging = false;
+        let previousX = 0;
+        let previousY = 0;
+
+        document.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            previousX = e.clientX;
+            previousY = e.clientY;
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const deltaX = e.clientX - previousX;
+                const deltaY = e.clientY - previousY;
+                
+                treeGroup.rotation.y += deltaX * 0.01;
+                treeGroup.rotation.x += deltaY * 0.01;
+                
+                previousX = e.clientX;
+                previousY = e.clientY;
+            }
+        });
+
+        document.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            previousX = e.touches[0].clientX;
+            previousY = e.touches[0].clientY;
+        }, { passive: true });
+
+        document.addEventListener('touchend', () => {
+            isDragging = false;
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (isDragging) {
+                const deltaX = e.touches[0].clientX - previousX;
+                const deltaY = e.touches[0].clientY - previousY;
+                
+                treeGroup.rotation.y += deltaX * 0.01;
+                treeGroup.rotation.x += deltaY * 0.01;
+                
+                previousX = e.touches[0].clientX;
+                previousY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        function createSnow() {
+            const snowGeometry = new THREE.BufferGeometry();
+            const snowCount = 1500; 
+            const posArray = new Float32Array(snowCount * 3);
+            const velocityArray = new Float32Array(snowCount); 
+            const sizeArray = new Float32Array(snowCount);    
+            
+            for(let i = 0; i < snowCount * 3; i += 3) {
+                posArray[i] = (Math.random() - 0.5) * 30;     
+                posArray[i + 1] = Math.random() * 20;         
+                posArray[i + 2] = (Math.random() - 0.5) * 30; 
+
+                velocityArray[i/3] = 0.02 + Math.random() * 0.03;
+                sizeArray[i/3] = 0.05 + Math.random() * 0.15;
+            }
+            
+            snowGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+
+            const snowTexture = new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/sprites/snowflake2.png');
+            
+            const snowMaterial = new THREE.PointsMaterial({
+                size: 0.2,
+                map: snowTexture,
+                transparent: true,
+                opacity: 0.8,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                vertexColors: false
+            });
+            
+            const snow = new THREE.Points(snowGeometry, snowMaterial);
+
+            function animateSnow() {
+                const positions = snow.geometry.attributes.position.array;
+                
+                for(let i = 0; i < positions.length; i += 3) {
+
+                    positions[i + 1] -= velocityArray[i/3];
+
+                    positions[i] += Math.sin(Date.now() * 0.001 + i) * 0.01;
+                    positions[i + 2] += Math.cos(Date.now() * 0.001 + i) * 0.01;
+
+                    if(positions[i + 1] < -5) {
+                        positions[i + 1] = 15;
+                        positions[i] = (Math.random() - 0.5) * 30;
+                        positions[i + 2] = (Math.random() - 0.5) * 30;
+                    }
+                }
+                
+                snow.geometry.attributes.position.needsUpdate = true;
+                requestAnimationFrame(animateSnow);
+            }
+            
+            animateSnow();
+            return snow;
+        }
+
+        const snow = createSnow();
+        scene.add(snow);
+
+        function createTreeParticles() {
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particleCount = 15000;
+            const posArray = new Float32Array(particleCount * 3);
+            
+            for(let i = 0; i < particleCount * 3; i += 3) {
+                const height = Math.random() * 7;
+                const radiusMax = 2.8;
+                const radius = (radiusMax * (1 - Math.pow(height/7, 1.2))) + 0.1;
+                const angle = Math.random() * Math.PI * 2;
+                
+                const randomOffset = (Math.random() - 0.5) * 0.1;
+                
+                posArray[i] = Math.cos(angle) * radius + randomOffset;
+                posArray[i + 1] = height - 3.5;
+                posArray[i + 2] = Math.sin(angle) * radius + randomOffset;
+            }
+            
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.1,     
+                color: 0x45a049,
+                transparent: true,
+                opacity: 0.98,  
+                map: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/sprites/disc.png'),
+                alphaTest: 0.2,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            
+            return new THREE.Points(particlesGeometry, particlesMaterial);
+        }
+
+        const treeParticles = createTreeParticles();
+        treeGroup.add(treeParticles);
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            treeGroup.rotation.y += 0.001;
+
+            const treeParticlePositions = treeParticles.geometry.attributes.position.array;
+            for(let i = 0; i < treeParticlePositions.length; i += 3) {
+                const time = Date.now() * 0.0005;
+                const offset = i * 0.05;
+                
+                treeParticlePositions[i] += Math.sin(time + offset) * 0.001;
+                treeParticlePositions[i + 2] += Math.cos(time + offset) * 0.001;
+            }
+            treeParticles.geometry.attributes.position.needsUpdate = true;
+
+            const time = Date.now() * 0.001;
+            treeGroup.children.forEach(child => {
+                if (child instanceof THREE.PointLight && child !== mainLight) {
+                    child.intensity = 0.3 + Math.sin(time + child.position.x) * 0.1;
+                }
+            });
+            
+            renderer.render(scene, camera);
+        }
+        
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
